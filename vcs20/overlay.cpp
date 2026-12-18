@@ -5,9 +5,11 @@
 #include <vcsplugin.h>
 #include <d3d9.h>
 #include <commctrl.h>
+#include <imm.h>
 #include <algorithm>
 #include <vector>
 #include <atomic>
+#include <cmath>
 
 int fontscale=1, leftjustdown, rightjustdown, button1justdown, button3justdown;
 float mouseX,mouseY;
@@ -15,6 +17,7 @@ bool menuOpen;
 DebugHud hud;
 char statusLine[128];
 static VCSPluginFiles files;
+const char* configPath(){return files.cfg_path;}
 static ULONGLONG statusUntil;
 void logMessage(const char* fmt,...) {
     char text[512];
@@ -64,7 +67,7 @@ bool loadAtlas(Device* d) {
         auto line=(DWORD*)((BYTE*)r.pBits+(y+256)*r.Pitch);
         memcpy(line,cursor+64*y,64);
         memcpy(line+16,arrow+128*y,128);
-        line[49]=0xff848484;
+        line[49]=0xff848484;line[50]=0xffffffff;
     }
     atlas->UnlockRect(0);
     return true;
@@ -179,7 +182,7 @@ LRESULT CALLBACK inputProc(HWND h,UINT msg,WPARAM key,LPARAM lp,UINT_PTR,DWORD_P
 }
 void layout(){
     int top=20+16*fontscale;
-    int rows=hud.version+hud.status+(GetTickCount64()<statusUntil);
+    int rows=toolRows()+hud.version+hud.status+(GetTickCount64()<statusUntil);
     toplevel.r={10*fontscale,top,100,height-10-top-rows*20*fontscale};
     toplevel.update();
     if(activeMenu->numVisible>0 && (activeMenu->selection<activeMenu->scrollStart ||
@@ -236,6 +239,7 @@ void input(){
         else if(leftjustdown && activeMenu->parent) activeMenu=activeMenu->parent;
     }else if(entry && entry->type==MENUVAR){
         if(enter && singlePress) rightjustdown=1;
+        if(enter || leftjustdown || rightjustdown || button1justdown || button3justdown) logMessage("Menu action: %s",entry->name);
         if(leftjustdown || rightjustdown || (mouseOverEntry==entry && (button1justdown || button3justdown)))
             static_cast<MenuEntry_Var*>(entry)->processInput(mouseOverEntry==entry,true);
     }
@@ -256,8 +260,11 @@ void drawHud(int fps,ULONGLONG now){
         fontPrint("Game Version: VCS20 fast_fix2 (x64)",x,y,FONT_VERSION);
         y-=20*fontscale;
     }
+    x=std::max(x,width/5);
+    drawTools(x,y);
     if(now<statusUntil) fontPrint(statusLine,x,y,FONT_NORMAL);
 }
+#include "rendering.inl"
 void frame(Device* d) {
     static ULONGLONG fpsStart=GetTickCount64();
     static int frames,fps;
@@ -273,13 +280,19 @@ void frame(Device* d) {
         logMessage("Menu %s",menuOpen?"open":"closed");
         if(menuOpen) syncValues();
     }
-    tickGame(focused);
+    tickGame(focused,menuOpen?0:dx.exchange(0),menuOpen?0:dy.exchange(0));
     vertices.clear();
+    if(collisionEnabled())collisionMesh(meshLine);
     if(menuOpen){
         layout();
         input();
     }
-    capture=menuOpen;
+    bool nextCapture=menuOpen || (focused && cameraInput());
+    if(capture.exchange(nextCapture)!=nextCapture){
+        static HIMC savedIME;
+        if(nextCapture)savedIME=ImmAssociateContext(window,nullptr);
+        else if(savedIME)ImmAssociateContext(window,savedIME);
+    }
     if(menuOpen){
         layout();
         fontPrint("Debug Menu",10*fontscale,10,FONT_NORMAL);

@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <vector>
+#include <psapi.h>
 
 namespace {
 constexpr uint32_t unknown=0x7fffffff, absent=0xffffffff;
@@ -30,7 +32,7 @@ uintptr_t called(uintptr_t site) {
 struct Pool {
     uintptr_t getPool=0,lookup=0;
     bool resolve(uintptr_t base,const char* sig) {
-        uintptr_t hit;
+        uintptr_t hit=0;
         if(vcs_find_pattern_image_all(base,sig,&hit,1)!=1) return false;
         getPool=called(hit);lookup=called(hit+25);
         return getPool && lookup && vcs_check_pattern(getPool,"40 55 57 48 81 EC E8 00 00 00");
@@ -162,7 +164,10 @@ void load(){
     }
     job=Spawn{};
 }
+bool remoteSupported();
 void spawn(int id,bool water,bool control=false){
+    if(control && !remoteSupported()){notify("Remote API validation failed");return;}
+    if(control && freeCameraActive()){notify("Exit Free Camera first");return;}
     if(job.stage!=Stage::Idle){notify("Finish the current spawn or remote session first");return;}
     Pose p;
     if(!ready() || !pose(p)) return;
@@ -217,6 +222,8 @@ void simulate(){
     if(!issue(scm_point_camera_at_car,&results.cameraCar,18,2)){stopRemote();return;}
     notify("Simulated remote | WASD | F7 to exit");
 }
+void finishRemoteCancel();
+uint32_t createAirtrain();
 void updateSpawn(bool focused){
     if(job.stage==Stage::Idle)return;
     Tick age=now-job.since;
@@ -248,6 +255,16 @@ void updateSpawn(bool focused){
         uint8 loaded=0;
         vcs_read_bytes(streaming+job.id*32+16,&loaded,1);
         if(loaded==1){
+            // 0048 builds an automobile for model 280 and dereferences
+            // a missing wheel frame. Only the flight system uses CPlane.
+            if(job.id==280){
+                auto ref=createAirtrain();
+                issue(scm_mark_model_as_no_longer_needed,job.id);
+                if(ref!=absent)notify("Spawned model 280");
+                else notify("Airtrain creation failed");
+                job=Spawn{};
+                break;
+            }
             r.spawn=unknown;
             bool ok=issue(scm_create_car,job.id,double(job.x),double(job.y),double(job.z),&r.spawn);
             issue(scm_mark_model_as_no_longer_needed,job.id);
@@ -278,6 +295,7 @@ void updateSpawn(bool focused){
     case Stage::Takeover:
     case Stage::Native:
     case Stage::Stopping:
+        if(job.stage==Stage::Stopping)finishRemoteCancel();
         if(r.remote==unknown){
             if(age>4500 && now-job.poll>500){queryRemote();job.poll=now;}
             break;
@@ -317,6 +335,7 @@ void updateSpawn(bool focused){
     default: break;
     }
 }
+#include "extension.inl"
 } // namespace
 
 int debugStyle(MenuEntry* entry,int style){
@@ -329,7 +348,7 @@ const char* pluginStatus(){
     return scripting ? "Plugin Status: API v2 | SCM ready" : "Plugin Status: API v2 | SCM unavailable";
 }
 bool isHudToggle(MenuEntry* entry){
-    return entry && (entry==fpsEntry || entry==versionEntry || entry==statusEntry);
+    return entry && (entry==fpsEntry || entry==versionEntry || entry==statusEntry || std::find(extraToggles.begin(),extraToggles.end(),entry)!=extraToggles.end());
 }
 void registerHud(){
     auto toggle=[](const char* title,uint8& flag){
@@ -351,8 +370,9 @@ void registerGame(uintptr_t base){
     DebugMenuEntrySetWrap(DebugMenuAddInt32("Time","Minutes",&minutes,setTime,1,0,59,nullptr),true);
     DebugMenuEntrySetWrap(DebugMenuAddInt32("Weather","Force Weather",&weather,forceWeather,1,0,5,weathers),true);
     DebugMenuAddCmd("Weather","Apply Weather",forceWeather);
-    DebugMenuAddCmd("Weather","Release Weather",releaseWeather);
+    DebugMenuAddCmd("Weather","Release Weather",[]{opt.lockWeather=0;releaseWeather();});
     registerHud();
+    registerTools(base);
     for(auto name:{"Cars","Motorcycles","Bicycles","Boats & Watercraft","Helicopters","Airplanes",
                    "Emergency Vehicles","Military Vehicles","Special Vehicles"}){
         char path[80];snprintf(path,sizeof path,"Vehicles|%s",name);findMenu(path);
@@ -372,7 +392,7 @@ void syncValues(){
     issue(scm_get_time_of_day,&results.h,&results.m);
     issue(scm_store_wanted_level,&results.checkPlayer,&results.level);
 }
-void tickGame(bool focused){
+void tickGame(bool focused,int mx,int my){
     now=GetTickCount64();
     static bool last;
     bool exit=focused && (GetAsyncKeyState(VK_F7)&0x8000);
@@ -389,4 +409,5 @@ void tickGame(bool focused){
     }
     if(r.hp!=unknown){notify("Health: %u",r.hp);r.hp=unknown;}
     updateSpawn(focused);
+    updateTools(focused,mx,my);
 }

@@ -13,7 +13,7 @@ try {
     $common = @('-std=c++17','-DVCS20','-DNOMINMAX','-O2','-fwrapv','-Wall','-Wextra',
                 '-Wno-cast-function-type','-static','-isystem',"$SDK/include",
                 'src/menu.cpp','src/exports.cpp','vcs20/game.cpp','build/font.o')
-    g++ @common -shared -s vcs20/overlay.cpp -o dist/debugmenu.dll -luser32 -lcomctl32
+    g++ @common -shared -s vcs20/overlay.cpp -o dist/debugmenu.dll -luser32 -lcomctl32 -lpsapi -limm32
     if ($LASTEXITCODE) { throw 'Build failed' }
     Copy-Item "$SDK/LICENSE" dist/LICENSE-PluginLoader.txt
     Copy-Item LICENSE,debugmenu_public.h,vcs20/README.md dist/
@@ -23,7 +23,7 @@ try {
         Copy-Item dist/debugmenu.dll build/debugmenu.dll -Force
         & ./build/test.exe
         if ($LASTEXITCODE) { throw 'API tests failed' }
-        g++ @common vcs20/render_test.cpp -o build/render_test.exe -luser32 -lcomctl32 -ld3d9
+        g++ @common vcs20/render_test.cpp -o build/render_test.exe -luser32 -lcomctl32 -lpsapi -limm32 -ld3d9
         if ($LASTEXITCODE) { throw 'Cannot build render tests' }
         & ./build/render_test.exe
         if ($LASTEXITCODE) { throw 'Render tests failed' }

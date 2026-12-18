@@ -58,7 +58,9 @@ HRESULT WINAPI onCreateDevice(IDirect3D9* api,UINT a,D3DDEVTYPE t,HWND hwnd,DWOR
         if(!SetWindowSubclass(window,inputProc,1,0)) logMessage("Window input unavailable");
         getSize(device);
         if(!replaceSlot(vtable(device)+16,onReset,reset) ||
-           !replaceSlot(vtable(device)+17,onPresent,present)) logMessage("D3D9 callbacks unavailable");
+           !replaceSlot(vtable(device)+17,onPresent,present) ||
+           !replaceSlot(vtable(device)+81,onPrimitive,primitive) ||
+           !replaceSlot(vtable(device)+82,onIndexed,indexed)) logMessage("D3D9 callbacks unavailable");
     }
     return hr;
 }

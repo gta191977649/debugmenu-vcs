@@ -27,7 +27,17 @@ const char* pluginStatus();
 void logMessage(const char*,...);
 void notify(const char*,...);
 void registerGame(uintptr_t base);
-void tickGame(bool focused);
+void tickGame(bool focused,int mx,int my);
+const char* configPath();
+bool freeCameraActive();
+bool cameraInput();
+float cameraFov();
+bool noFog();
+bool wireframe();
+bool collisionEnabled();
+void collisionMesh(void (*segment)(float*,float*));
+int toolRows();
+void drawTools(int x,int& y);
 void syncValues();
 #include "../src/debugmenu_api.h"
 #include "../src/menu.h"

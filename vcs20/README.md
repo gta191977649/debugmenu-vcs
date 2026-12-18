@@ -5,9 +5,9 @@ It checks the loader context, executable hash and image size before enabling gam
 
 ## Installation
 
-Close the game. With the v2 loader already installed, back up any existing
-`plugins/debugmenu.dll` outside the plugins directory and copy the new
-`debugmenu.dll` into `plugins`. Leave the audio proxy, original game executable
+Close the game. Install [Plugin Loader v0.5.16](https://github.com/0xcds4r/gtavcs20-plugin-loader/releases/tag/v0.5.16). Back up any existing
+`plugins/debugmenu.dll` outside the plugins directory. Extract [release.zip](https://github.com/gta191977649/debugmenu-vcs/releases/latest/download/release.zip)
+into the folder containing `gta_vcs.exe`. Keep your existing `plugins/debugmenu.cfg` to preserve bookmarks. Leave the audio proxy, original game executable
 and SkyGfx in place. Do not keep multiple copies with a DLL extension in that
 directory. To uninstall, exit GTA, remove this DLL and restore any previous one.
 
@@ -30,18 +30,63 @@ does not verify a supported game version.
   Action notifications expire independently. All overlay text uses the VGA
   bitmap with a black outline and a hard shadow. The plugin draws the overlay
   at Direct3D 9 Present after game post-processing, with point filtering.
-- **Player** restores 100 health or adjusts wanted level within game limits.
-  **Time** sets hours and minutes. **Weather** selects a preset. Use
-  **Apply Weather** to reapply it and **Release Weather** to resume natural weather.
+- **Debug** also offers XYZ, heading, speed, process working set and a local
+  collision overlay. White lines join nearby ground and wall collision samples.
+- **Player** restores health, gives armour and adds the signed Cash Amount.
+  Set a wanted level, add two stars, clear it or enable Never Wanted.
+  God Mode protects health, existing armour, oxygen and your current vehicle.
+  It follows you when you change vehicles. Infinite Stamina, Infinite Oxygen
+  and Vehicle God Mode can also be used independently.
+- **Weapons** offers 37 inventory choices, an ammo amount, three kits, Give
+  All Weapons, Infinite Ammo and No Reload. The game keeps one item per slot.
+  Giving every item leaves the last item granted in each slot.
+  For a mine, select **Land Mine** or **Sea Mine** under **Weapons → Weapon**,
+  set **Ammo Amount**, then run **Give Weapon**. Both use the throwable slot.
+  Apply a mine last if you also want a weapon kit.
+- **World** adjusts traffic, pedestrians, gravity and game speed. Restore
+  Defaults resets those four multipliers to 1. **Time** changes the clock,
+  its rate and four presets. Freeze Clock only stops the clock.
+- **Weather** selects, applies, locks or releases a weather preset.
+  **Rendering** controls draw distance, fog, the game HUD, radar and wireframe.
+  Disable the distance override to return to the previous setting.
+- **Vehicles** can spawn by model ID, repair, flip, protect, repaint, boost
+  or delete the vehicle you drive. Repair restores health and runs the garage
+  repair routine for cars and bikes. Delete exits first and requires empty
+  seats. Avoid deleting mission vehicles.
 - **Vehicles** contains 111 entries from the fast_fix2 vehicle table, grouped
   by use. Choose a clear area ahead of the player. Large vehicles require more
-  room. Boats, JetSki and Skimmer need a nearby water node. An entry in the
-  table does not guarantee that a scripted vehicle such as Airtrain can be flown.
+  room. Boats, JetSki and Skimmer need a nearby water node. Airtrain is a static,
+  non-pilotable aircraft placed 38 metres ahead. Spawning it again replaces
+  the previous display aircraft. Use a clear apron or runway.
 - **Vehicles > Special Vehicles > Domestobot** provides **Spawn** and
   **Spawn & Control**. Start on foot. Use the game's driving controls,
   then press **F7** or select **Stop Remote Control** to exit. If a native
   takeover returns no remote vehicle, the fallback uses WASD and a follow camera.
   Do not start a remote session during an existing mission remote sequence.
+
+## Travel and free camera
+
+- **Teleport** moves to the map waypoint, six landmarks, a saved location or
+  XYZ. Copy Current Position fills the three fields. Step changes the increment.
+  Find Ground searches below the selected X and Y. Go to XYZ keeps your Z.
+  Teleport Back returns to your previous position for this session.
+- **Teleport With Vehicle** starts on. As the driver, turn it off to leave the
+  vehicle behind. A passenger must exit before teleporting.
+- **Ctrl+B** enters or exits Free Camera. Use the mouse to look, WASD to move,
+  Q/E to descend or rise and Shift for five times the speed. Adjust speed,
+  sensitivity and field of view in Camera. **Ctrl+C** switches between controlling
+  the camera and the player. **Ctrl+H** toggles the game HUD.
+- Camera control holds the player or vehicle in place. The world keeps running
+  until you choose Freeze World. Close the menu before using camera shortcuts.
+  Exit remote control before entering Free Camera and vice versa.
+- **Enter** searches for a clear surface under the camera. It can land on a
+  bridge and rejects water for land vehicles and pedestrians. Boats require
+  open water. **Shift+Enter** uses the exact camera coordinates, bypassing
+  surface checks. Expect gravity and collisions when you resume control.
+- Saved Locations and Camera Bookmarks have 16 slots each in
+  `plugins/debugmenu.cfg`. Select a slot before saving, recalling or deleting.
+  A camera bookmark includes orientation and field of view. Recalling one
+  leaves the player, clock and weather in place.
 
 Use gameplay commands during active play. Script commands run asynchronously.
 The plugin logs readbacks and timeouts. Script changes can affect missions
@@ -75,6 +120,13 @@ The game bridge includes the unmodified v2 SDK. It uses
 `VCSPLUGIN_Init`, `vcs_plugin_files_init`, the v2 signature and memory helpers,
 `vcs_script_init` and `vcs_script_command`. The device integration follows the WaterFX example, with the
 final draw moved to Present, and the model loading and player pose checks follow carspawn.
-Additional read-only checks validate player and vehicle handles for fast_fix2.
+The bridge validates pool handles and uses the v2 hook installer for camera
+FOV, fog, gravity and the parked Airtrain renderer. Game-specific data access is limited to fast_fix2.
+Mine grants request the shared throw animation through opcode 0443.
+The first Sea Mine grant checks the fast_fix2 firing table and uses the v2
+memory helper to route type 15 through the mine throw handler for the rest
+of the process. The projectile keeps its original type. The executable on disk
+is unchanged.
+
 The port does not ship another loader. The SDK and reference examples are
 MIT licensed, copyright (c) 2026 cds4r. See LICENSE-PluginLoader.txt.
