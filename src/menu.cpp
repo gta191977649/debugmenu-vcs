@@ -1,3 +1,6 @@
+#ifdef VCS20
+#include "../vcs20/platform.h"
+#else
 #include "debugmenu.h"
 #include "inttypes.h"
 #include <stdio.h>
@@ -40,9 +43,9 @@ static int menuOn;
 static int menuInitialized;
 static int screenWidth, screenHeight;
 static RwRaster *cursor, *arrow;
-
 static int firstBorder = 10;
 static int topBorder = 10;
+#endif
 static int leading = 4;
 static int gap = 10;
 static int minwidth = 100;
@@ -111,7 +114,8 @@ MenuEntry_##NAME::findStringLen(void){				     \
 	for(i = this->lowerBound; i <= this->upperBound; i++){	     \
 		len = strlen(this->strings[i-this->lowerBound]);     \
 		if(len > maxlen)				     \
-			maxlen = len;				     \
+			maxlen = len; \
+		if(i == this->upperBound) break;				     \
 	}							     \
 	return maxlen;						     \
 }								     \
@@ -166,7 +170,8 @@ MenuEntry_##NAME::setStrings(const char **strings)													   \
 {																			   \
 	this->strings = strings;															   \
 	if(this->strings)																   \
-		this->maxvallen = findStringLen();													   \
+		this->maxvallen = findStringLen(); \
+	else this->maxvallen = MAXLEN;													   \
 }																			   \
 MenuEntry_##NAME::MenuEntry_##NAME(const char *name, TYPE *ptr, TriggerFunc triggerFunc, TYPE step, TYPE lowerBound, TYPE upperBound, const char **strings)   \
 : MenuEntry_Int(name)																	   \
@@ -209,7 +214,7 @@ MenuEntry_##NAME::getValStr(char *str, int len)												     \
 void																	     \
 MenuEntry_##NAME::processInput(bool mouseOver, bool selected)													     \
 {																	     \
-	float v, oldv;															     \
+	TYPE v, oldv;															     \
 	int overflow = 0;					     \
 	int underflow = 0;					     \
 																	     \
@@ -252,7 +257,7 @@ void
 MenuEntry_Cmd::processInput(bool mouseOver, bool selected)
 {
 	// Don't execute on button3
-	if(this->triggerFunc && (selected && (leftjustdown || rightjustdown) || (mouseOver && button1justdown)))
+	if(this->triggerFunc && ((selected && (leftjustdown || rightjustdown)) || (mouseOver && button1justdown)))
 		this->triggerFunc();
 }
 
@@ -438,6 +443,9 @@ Menu::draw(void)
 				style = this == activeMenu ? FONT_SEL_ACTIVE : FONT_SEL_INACTIVE;
 			if(style != FONT_SEL_ACTIVE && e == mouseOverEntry)
 				style = FONT_MOUSE;
+#ifdef VCS20
+			style = debugStyle(e, style);
+#endif
 			fontPrint(e->name, e->r.x, e->r.y, style);
 			if(e->type == MENUVAR){
 				int valw = fontGetLen(((MenuEntry_Var*)e)->getValWidth());
@@ -510,6 +518,7 @@ findMenu(const char *name)
  * ****************
  */
 
+#ifndef VCS20
 void
 initDebug(void)
 {
@@ -936,3 +945,5 @@ drawMouse(void)
 	RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void*)rwFILTERLINEAR);
 	RwIm2DRenderIndexedPrimitive(rwPRIMTYPETRILIST, vertices, 4, indices, 6);
 }
+
+#endif

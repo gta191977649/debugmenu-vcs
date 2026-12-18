@@ -66,6 +66,7 @@ struct MenuEntry_Var : MenuEntry
 	int vartype;
 	bool8 wrapAround;
 
+	virtual void setAddress(void*) {}
 	virtual void processInput(bool mouseOver, bool selected) = 0;
 	int getValWidth(void) { return maxvallen; }
 	virtual void getValStr(char *str, int len) = 0;
@@ -95,6 +96,7 @@ struct MenuEntry_Int : MenuEntry_Var
 #define X(NAME, TYPE, MAXLEN, FMT) \
 struct MenuEntry_##NAME : MenuEntry_Int														       \
 {																		       \
+	void setAddress(void *p) override { variable = static_cast<TYPE*>(p); } \
 	TYPE *variable;																       \
 	TYPE lowerBound, upperBound;														       \
 	TYPE step;																       \
@@ -115,6 +117,7 @@ MUHINTS
 #define X(NAME, TYPE, MAXLEN, FMT) \
 struct MenuEntry_##NAME : MenuEntry_Var												 \
 {																 \
+	void setAddress(void *p) override { variable = static_cast<TYPE*>(p); } \
 	TYPE *variable;														 \
 	TYPE lowerBound, upperBound;												 \
 	TYPE step;														 \

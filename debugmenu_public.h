@@ -1,3 +1,6 @@
+#pragma once
+#include <windows.h>
+#include <stdint.h>
 
 extern "C" {
 
@@ -74,16 +77,22 @@ inline bool DebugMenuLoad(void)
 {
 	if(gDebugMenuAPI.isLoaded)
 		return true;
-	HMODULE mod = LoadLibraryA("debugmenu");
-	if(mod == 0){
-		char modulePath[MAX_PATH];
-		HMODULE dllModule;
-		GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCTSTR)&gDebugMenuAPI, &dllModule);
-		GetModuleFileNameA(dllModule, modulePath, MAX_PATH);
-		char *p = strchr(modulePath, '\\');
-		if(p) p[1] = '\0';
-		strcat(modulePath, "debugmenu");
-		mod = LoadLibraryA(modulePath);
+	HMODULE mod = GetModuleHandleW(L"debugmenu.dll");
+	bool acquired = false;
+	if(!mod){
+		HMODULE self;
+		wchar_t path[MAX_PATH];
+		if(GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+				(LPCWSTR)&gDebugMenuAPI, &self)){
+			DWORD n = GetModuleFileNameW(self, path, MAX_PATH);
+			wchar_t *slash = (n && n < MAX_PATH) ? wcsrchr(path, L'\\') : NULL;
+			if(slash && slash - path + 1 + sizeof(L"debugmenu.dll")/sizeof(wchar_t) <= MAX_PATH){
+				wcscpy(slash + 1, L"debugmenu.dll");
+				mod = LoadLibraryW(path);
+			}
+		}
+		if(!mod) mod = LoadLibraryW(L"debugmenu.dll");
+		acquired = mod != NULL;
 	}
 	if(mod == 0)
 		return false;
@@ -101,6 +110,15 @@ inline bool DebugMenuLoad(void)
 	gDebugMenuAPI.setwrap = (DebugMenuEntrySetWrap_TYPE)GetProcAddress(mod, "DebugMenuEntrySetWrap");
 	gDebugMenuAPI.setstrings = (DebugMenuEntrySetStrings_TYPE)GetProcAddress(mod, "DebugMenuEntrySetStrings");
 	gDebugMenuAPI.setaddress = (DebugMenuEntrySetAddress_TYPE)GetProcAddress(mod, "DebugMenuEntrySetAddress");
+	const DebugMenuAPI &a = gDebugMenuAPI;
+	if(!a.addint8 || !a.addint16 || !a.addint32 || !a.addint64 ||
+	   !a.adduint8 || !a.adduint16 || !a.adduint32 || !a.adduint64 ||
+	   !a.addfloat32 || !a.addfloat64 || !a.addcmd ||
+	   !a.setwrap || !a.setstrings || !a.setaddress){
+		gDebugMenuAPI = DebugMenuAPI();
+		if(acquired) FreeLibrary(mod);
+		return false;
+	}
 	gDebugMenuAPI.isLoaded = true;
 	gDebugMenuAPI.module = mod;
 	return true;

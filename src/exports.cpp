@@ -1,4 +1,8 @@
+#ifdef VCS20
+#include "../vcs20/platform.h"
+#else
 #include "debugmenu.h"
+#endif
 
 
 #define INTTYPES \
@@ -65,22 +69,15 @@ DebugMenuEntrySetWrap(MenuEntry *e, bool wrap)
 EXPORT void
 DebugMenuEntrySetStrings(MenuEntry *e, const char **strings)
 {
-	if(e && e->type == MENUVAR_INT)
+	if(e && e->type == MENUVAR && static_cast<MenuEntry_Var*>(e)->vartype == MENUVAR_INT)
 		((MenuEntry_Int*)e)->setStrings(strings);
 }
 
 EXPORT void
 DebugMenuEntrySetAddress(MenuEntry *e, void *addr)
 {
-	if(e && e->type == MENUVAR){
-		MenuEntry_Var *ev = (MenuEntry_Var*)e;
-		// HACK - we know the variable field is at the same address
-		// for all int/float classes. let's hope it stays that way.
-		if(ev->vartype = MENUVAR_INT)
-			((MenuEntry_Int32*)e)->variable = (int32*)addr;
-		else if(ev->vartype = MENUVAR_FLOAT)
-			((MenuEntry_Float32*)e)->variable = (float*)addr;
-	}
+	if(e && addr && e->type == MENUVAR)
+		static_cast<MenuEntry_Var*>(e)->setAddress(addr);
 }
 
 }
